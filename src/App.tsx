@@ -27,6 +27,7 @@ import {
 } from './services/tauriBridge';
 import { sendAiChat } from './services/aiClient';
 import { SpriteRenderer, type SpriteRendererHandle } from './components/SpriteRenderer';
+import { Live2DRigRenderer } from './components/Live2DRigRenderer';
 import { ParticleLayer, type ParticleLayerHandle } from './components/ParticleLayer';
 import { SpeechBubble } from './components/SpeechBubble';
 import { ChatPanel } from './components/ChatPanel';
@@ -62,6 +63,9 @@ export const App: React.FC = () => {
   const petCanvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<SpriteRendererHandle>(null);
   const particlesRef = useRef<ParticleLayerHandle>(null);
+  const gazeRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isTalking, setIsTalking] = useState(false);
+  const talkTimerRef = useRef<number | null>(null);
 
   const bubbleTimerRef = useRef<number | null>(null);
   const moodRevertTimerRef = useRef<number | null>(null);
@@ -75,6 +79,16 @@ export const App: React.FC = () => {
   const showBubble = useCallback((text: string, durationMs = 5200, title?: string) => {
     if (!text) return;
     setBubble({ text, title, visible: true });
+    // 气泡弹起时同步触发一段自然口型动画
+    const talkMs = Math.min(3400, Math.max(900, text.length * 95));
+    setIsTalking(true);
+    if (talkTimerRef.current !== null) {
+      window.clearTimeout(talkTimerRef.current);
+    }
+    talkTimerRef.current = window.setTimeout(() => {
+      setIsTalking(false);
+    }, talkMs);
+
     if (bubbleTimerRef.current !== null) {
       window.clearTimeout(bubbleTimerRef.current);
     }
@@ -185,6 +199,20 @@ export const App: React.FC = () => {
         rendererRef.current?.triggerSquish(0.6);
         setMoodTemporary('happy', 5500);
         showBubble(pickRandom(PET_DIALOGUES.feedFish), 4800);
+      } else if (action === 'toggle_render_mode') {
+        setSettings((prev) => {
+          const nextMode: PetSettings['renderMode'] =
+            prev.renderMode === 'live2d_rig' ? 'sprite' : 'live2d_rig';
+          const next = { ...prev, renderMode: nextMode };
+          void saveSettings(next);
+          showBubble(
+            nextMode === 'live2d_rig'
+              ? '已切换到 Live2D 实时骨骼模式，本喵会盯着你哦~✦'
+              : '已切换到经典 5 态整图立绘模式~',
+            3600
+          );
+          return next;
+        });
       }
     }).then((fn) => {
       cleanupTray = fn;
@@ -208,8 +236,29 @@ export const App: React.FC = () => {
       cleanupMoved = fn;
     });
 
-    const stopHitTest = startClickThroughHitTest(petCanvasRef, (nx, ny) =>
-      rendererRef.current ? rendererRef.current.isPixelOpaque(nx, ny) : true
+    const updateGazeFromRel = (relX: number, relY: number) => {
+      const canvas = petCanvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      // 头部中心位于角色画布上方约 34% 处
+      const headX = rect.left + rect.width * 0.5;
+      const headY = rect.top + rect.height * 0.34;
+      const nx = Math.max(-1, Math.min(1, (relX - headX) / 260));
+      const ny = Math.max(-1, Math.min(1, (headY - relY) / 220));
+      gazeRef.current = { x: nx, y: ny };
+    };
+
+    const onBrowserPointerMove = (e: PointerEvent) => {
+      updateGazeFromRel(e.clientX, e.clientY);
+    };
+    if (!isTauriEnv()) {
+      window.addEventListener('pointermove', onBrowserPointerMove);
+    }
+
+    const stopHitTest = startClickThroughHitTest(
+      petCanvasRef,
+      (nx, ny) => (rendererRef.current ? rendererRef.current.isPixelOpaque(nx, ny) : true),
+      updateGazeFromRel
     );
 
     return () => {
@@ -217,7 +266,11 @@ export const App: React.FC = () => {
       cleanupTray();
       cleanupMoved();
       stopHitTest();
+      if (!isTauriEnv()) {
+        window.removeEventListener('pointermove', onBrowserPointerMove);
+      }
       if (bubbleTimerRef.current !== null) window.clearTimeout(bubbleTimerRef.current);
+      if (talkTimerRef.current !== null) window.clearTimeout(talkTimerRef.current);
       if (moodRevertTimerRef.current !== null) window.clearTimeout(moodRevertTimerRef.current);
       if (sleepTimerRef.current !== null) window.clearTimeout(sleepTimerRef.current);
       if (dragMoveEndTimerRef.current !== null) window.clearTimeout(dragMoveEndTimerRef.current);
@@ -389,6 +442,12 @@ export const App: React.FC = () => {
       {previewMode && (
         <PreviewToolbar
           currentMood={mood}
+          renderMode={settings.renderMode}
+          onToggleRenderMode={(mode) => {
+            const next = { ...settings, renderMode: mode };
+            setSettings(next);
+            void saveSettings(next);
+          }}
           onSelectMood={(m) => {
             setMood(m);
             rendererRef.current?.triggerSquish(0.45);
@@ -433,26 +492,56 @@ export const App: React.FC = () => {
           />
 
           <div className="pet-stage-box" style={{ width: stageSize, height: stageSize }}>
-            <SpriteRenderer
-              ref={rendererRef}
-              canvasRef={petCanvasRef}
-              mood={mood}
-              scale={settings.petScale}
-              floatEnabled={settings.floatEnabled}
-              isDragging={isDragging}
-              isThinking={isThinking}
-              onPointerDown={handlePetPointerDown}
-              onClick={handlePetClick}
-              onDoubleClick={() => {
-                setSettingsOpen(false);
-                setMenuOpen(false);
-                setChatOpen((v) => !v);
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setMenuOpen((v) => !v);
-              }}
-            />
+            {settings.renderMode === 'live2d_rig' ? (
+              <Live2DRigRenderer
+                ref={rendererRef}
+                canvasRef={petCanvasRef}
+                gazeRef={gazeRef}
+                mood={mood}
+                scale={settings.petScale}
+                floatEnabled={settings.floatEnabled}
+                eyeFollowEnabled={settings.eyeFollowEnabled}
+                isDragging={isDragging}
+                isThinking={isThinking}
+                isTalking={isTalking}
+                onContinuousPat={() => {
+                  particlesRef.current?.burst('heart', 3);
+                  resetSleepTimer();
+                }}
+                onPointerDown={handlePetPointerDown}
+                onClick={handlePetClick}
+                onDoubleClick={() => {
+                  setSettingsOpen(false);
+                  setMenuOpen(false);
+                  setChatOpen((v) => !v);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenuOpen((v) => !v);
+                }}
+              />
+            ) : (
+              <SpriteRenderer
+                ref={rendererRef}
+                canvasRef={petCanvasRef}
+                mood={mood}
+                scale={settings.petScale}
+                floatEnabled={settings.floatEnabled}
+                isDragging={isDragging}
+                isThinking={isThinking}
+                onPointerDown={handlePetPointerDown}
+                onClick={handlePetClick}
+                onDoubleClick={() => {
+                  setSettingsOpen(false);
+                  setMenuOpen(false);
+                  setChatOpen((v) => !v);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenuOpen((v) => !v);
+                }}
+              />
+            )}
             <ParticleLayer
               ref={particlesRef}
               mood={mood}

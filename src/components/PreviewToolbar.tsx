@@ -1,20 +1,24 @@
 import React from 'react';
-import type { BridgeEventPayload, PetMood } from '../types/pet';
+import type { BridgeEventPayload, PetMood, RenderMode } from '../types/pet';
 
 interface PreviewToolbarProps {
   currentMood: PetMood;
+  renderMode: RenderMode;
+  onToggleRenderMode: (mode: RenderMode) => void;
   onSelectMood: (mood: PetMood) => void;
   onSimulateBridgeEvent: (payload: BridgeEventPayload) => void;
 }
 
 export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
   currentMood,
+  renderMode,
+  onToggleRenderMode,
   onSelectMood,
   onSimulateBridgeEvent,
 }) => {
   const moods: Array<{ id: PetMood; label: string }> = [
     { id: 'idle', label: '傲娇待机' },
-    { id: 'happy', label: '抱猫开心' },
+    { id: 'happy', label: '开心撒娇' },
     { id: 'angry', label: '焊窗炸毛' },
     { id: 'sleepy', label: '犯困打盹' },
     { id: 'dragged', label: '被拎悬空' },
@@ -22,9 +26,24 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
 
   return (
     <div className="preview-toolbar" data-pet-ui="true">
-      <div className="preview-badge">浏览器预览调试栏（打包 Tauri .exe 后自动隐藏）</div>
+      <div className="preview-badge">浏览器预览调试栏（打包 Tauri .exe 后自动隐藏 · 移动鼠标测试全屏眼球跟随！）</div>
       <div className="preview-row">
-        <span>状态预览：</span>
+        <span>渲染模式：</span>
+        <button
+          type="button"
+          className={renderMode === 'live2d_rig' ? 'active' : ''}
+          onClick={() => onToggleRenderMode('live2d_rig')}
+        >
+          ✦ Live2D 实时骨骼
+        </button>
+        <button
+          type="button"
+          className={renderMode === 'sprite' ? 'active' : ''}
+          onClick={() => onToggleRenderMode('sprite')}
+        >
+          经典 5 态立绘
+        </button>
+        <span style={{ marginLeft: 6 }}>状态：</span>
         {moods.map((m) => (
           <button
             key={m.id}

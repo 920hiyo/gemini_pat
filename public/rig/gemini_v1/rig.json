@@ -1,0 +1,413 @@
+{
+  "schema": "gemini-rig-1",
+  "modelName": "gemini_v1",
+  "version": "1.0.0",
+  "canvasWidth": 512,
+  "canvasHeight": 512,
+  "headPivot": [
+    256.0,
+    189.8
+  ],
+  "neckPivot": [
+    256.0,
+    202.6
+  ],
+  "eyeRCenter": [
+    240.5,
+    161.0
+  ],
+  "eyeLCenter": [
+    295.0,
+    165.5
+  ],
+  "mouthCenter": [
+    268.5,
+    183.5
+  ],
+  "parts": [
+    {
+      "id": "tail",
+      "zIndex": 0,
+      "bounds": {
+        "x": 110,
+        "y": 329,
+        "w": 69,
+        "h": 100
+      },
+      "pivot": [
+        166.6,
+        371.0
+      ],
+      "overlay": false,
+      "parent": "body"
+    },
+    {
+      "id": "back_hair_R",
+      "zIndex": 5,
+      "bounds": {
+        "x": 112,
+        "y": 160,
+        "w": 92,
+        "h": 178
+      },
+      "pivot": [
+        178.2,
+        184.9
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "back_hair_L",
+      "zIndex": 6,
+      "bounds": {
+        "x": 323,
+        "y": 160,
+        "w": 79,
+        "h": 181
+      },
+      "pivot": [
+        345.1,
+        185.3
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "body",
+      "zIndex": 18,
+      "bounds": {
+        "x": 149,
+        "y": 187,
+        "w": 221,
+        "h": 302
+      },
+      "pivot": [
+        259.5,
+        443.7
+      ],
+      "overlay": false,
+      "parent": "body"
+    },
+    {
+      "id": "neck",
+      "zIndex": 22,
+      "bounds": {
+        "x": 249,
+        "y": 177,
+        "w": 39,
+        "h": 33
+      },
+      "pivot": [
+        268.5,
+        200.8
+      ],
+      "overlay": false,
+      "parent": "body"
+    },
+    {
+      "id": "ear_R",
+      "zIndex": 24,
+      "bounds": {
+        "x": 178,
+        "y": 34,
+        "w": 73,
+        "h": 75
+      },
+      "pivot": [
+        229.1,
+        97.0
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "ear_L",
+      "zIndex": 25,
+      "bounds": {
+        "x": 286,
+        "y": 34,
+        "w": 77,
+        "h": 79
+      },
+      "pivot": [
+        309.1,
+        100.4
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "face_base",
+      "zIndex": 28,
+      "bounds": {
+        "x": 127,
+        "y": 50,
+        "w": 258,
+        "h": 152
+      },
+      "pivot": [
+        256.0,
+        174.6
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "blush",
+      "zIndex": 29,
+      "bounds": {
+        "x": 206,
+        "y": 158,
+        "w": 123,
+        "h": 41
+      },
+      "pivot": [
+        267.5,
+        178.5
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "eye_R_sclera",
+      "zIndex": 30,
+      "bounds": {
+        "x": 219,
+        "y": 147,
+        "w": 38,
+        "h": 26
+      },
+      "pivot": [
+        238.0,
+        160.0
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "eye_L_sclera",
+      "zIndex": 31,
+      "bounds": {
+        "x": 279,
+        "y": 152,
+        "w": 37,
+        "h": 25
+      },
+      "pivot": [
+        297.5,
+        164.5
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "eye_R_iris",
+      "zIndex": 32,
+      "bounds": {
+        "x": 227,
+        "y": 149,
+        "w": 27,
+        "h": 24
+      },
+      "pivot": [
+        240.5,
+        161.0
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "eye_L_iris",
+      "zIndex": 33,
+      "bounds": {
+        "x": 281,
+        "y": 154,
+        "w": 28,
+        "h": 23
+      },
+      "pivot": [
+        295.0,
+        165.5
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "eye_R_lashes_upper",
+      "zIndex": 34,
+      "bounds": {
+        "x": 212,
+        "y": 144,
+        "w": 47,
+        "h": 23
+      },
+      "pivot": [
+        235.5,
+        155.5
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "eye_L_lashes_upper",
+      "zIndex": 35,
+      "bounds": {
+        "x": 283,
+        "y": 152,
+        "w": 40,
+        "h": 19
+      },
+      "pivot": [
+        303.0,
+        161.5
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "eye_R_closed",
+      "zIndex": 36,
+      "bounds": {
+        "x": 220,
+        "y": 160,
+        "w": 36,
+        "h": 12
+      },
+      "pivot": [
+        238.0,
+        166.0
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "eye_L_closed",
+      "zIndex": 37,
+      "bounds": {
+        "x": 280,
+        "y": 164,
+        "w": 35,
+        "h": 12
+      },
+      "pivot": [
+        297.5,
+        170.0
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "eye_R_happy",
+      "zIndex": 38,
+      "bounds": {
+        "x": 221,
+        "y": 152,
+        "w": 34,
+        "h": 12
+      },
+      "pivot": [
+        238.0,
+        158.0
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "eye_L_happy",
+      "zIndex": 39,
+      "bounds": {
+        "x": 281,
+        "y": 157,
+        "w": 33,
+        "h": 12
+      },
+      "pivot": [
+        297.5,
+        163.0
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "mouth_closed",
+      "zIndex": 44,
+      "bounds": {
+        "x": 262,
+        "y": 180,
+        "w": 13,
+        "h": 7
+      },
+      "pivot": [
+        268.5,
+        183.5
+      ],
+      "overlay": false,
+      "parent": "head"
+    },
+    {
+      "id": "mouth_open",
+      "zIndex": 45,
+      "bounds": {
+        "x": 260,
+        "y": 178,
+        "w": 17,
+        "h": 15
+      },
+      "pivot": [
+        268.5,
+        185.5
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "mouth_happy",
+      "zIndex": 46,
+      "bounds": {
+        "x": 258,
+        "y": 184,
+        "w": 21,
+        "h": 11
+      },
+      "pivot": [
+        268.5,
+        189.5
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "mouth_pout",
+      "zIndex": 47,
+      "bounds": {
+        "x": 260,
+        "y": 180,
+        "w": 18,
+        "h": 8
+      },
+      "pivot": [
+        269.0,
+        184.0
+      ],
+      "overlay": true,
+      "parent": "head"
+    },
+    {
+      "id": "ahoge",
+      "zIndex": 70,
+      "bounds": {
+        "x": 244,
+        "y": 25,
+        "w": 56,
+        "h": 42
+      },
+      "pivot": [
+        272.0,
+        62.8
+      ],
+      "overlay": false,
+      "parent": "head"
+    }
+  ]
+}

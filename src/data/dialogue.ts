@@ -17,6 +17,8 @@ export const DEFAULT_SETTINGS: PetSettings = {
   dndMode: false,
   petScale: 1.0,
   floatEnabled: true,
+  renderMode: 'live2d_rig',
+  eyeFollowEnabled: true,
 };
 
 export const PET_DIALOGUES: Record<string, string[]> = {

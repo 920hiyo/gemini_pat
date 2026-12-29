@@ -3,6 +3,14 @@ use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
 
+fn default_render_mode() -> String {
+    "live2d_rig".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PetSettings {
@@ -16,6 +24,10 @@ pub struct PetSettings {
     pub dnd_mode: bool,
     pub pet_scale: f64,
     pub float_enabled: bool,
+    #[serde(default = "default_render_mode")]
+    pub render_mode: String,
+    #[serde(default = "default_true")]
+    pub eye_follow_enabled: bool,
 }
 
 impl Default for PetSettings {
@@ -31,6 +43,8 @@ impl Default for PetSettings {
             dnd_mode: false,
             pet_scale: 1.0,
             float_enabled: true,
+            render_mode: default_render_mode(),
+            eye_follow_enabled: true,
         }
     }
 }

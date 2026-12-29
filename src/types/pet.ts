@@ -1,5 +1,7 @@
 export type PetMood = 'idle' | 'happy' | 'angry' | 'sleepy' | 'dragged';
 
+export type RenderMode = 'live2d_rig' | 'sprite';
+
 export type AiProviderMode =
   | 'antigravity_cli' // 走本机官方 agy -p（人工手动触发，复用个人 Antigravity 订阅额度）
   | 'ollama'          // 零成本本地模型（Ollama OpenAI 兼容接口）
@@ -27,6 +29,10 @@ export interface PetSettings {
   petScale: number;
   /** 反重力悬浮幅度 */
   floatEnabled: boolean;
+  /** 立绘渲染模式：live2d_rig（实时分件骨骼）或 sprite（经典 5 态立绘） */
+  renderMode: RenderMode;
+  /** Live2D 模式下是否开启全屏鼠标视线与转头跟随 */
+  eyeFollowEnabled: boolean;
 }
 
 export interface ChatMessage {

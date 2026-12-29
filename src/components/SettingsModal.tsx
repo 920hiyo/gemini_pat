@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { AgyStatus, AiProviderMode, PetSettings } from '../types/pet';
+import type { AgyStatus, AiProviderMode, PetSettings, RenderMode } from '../types/pet';
 import { checkAgyStatus } from '../services/tauriBridge';
 
 interface SettingsModalProps {
@@ -161,6 +161,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
         )}
+
+        <div className="sub-card">
+          <div className="field-group">
+            <label>立绘渲染引擎</label>
+            <select
+              value={draft.renderMode}
+              onChange={(e) =>
+                setDraft({ ...draft, renderMode: e.target.value as RenderMode })
+              }
+            >
+              <option value="live2d_rig">Live2D 实时分件骨骼（眼球追踪 + 眨眼 + 弹簧物理）</option>
+              <option value="sprite">经典 5 态整图立绘（含抱黑猫 / 亮肉垫完整姿势）</option>
+            </select>
+          </div>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={draft.eyeFollowEnabled}
+              onChange={(e) => setDraft({ ...draft, eyeFollowEnabled: e.target.checked })}
+            />
+            全屏鼠标视线与转头跟随（Live2D 模式）
+          </label>
+        </div>
 
         <div className="field-row">
           <div className="field-group">

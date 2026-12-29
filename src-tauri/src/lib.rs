@@ -102,6 +102,13 @@ pub fn run() {
             let show_i = MenuItem::with_id(app, "show", "显示 / 置顶猫娘", true, None::<&str>)?;
             let chat_i = MenuItem::with_id(app, "open_chat", "打开 AI 陪伴舱", true, None::<&str>)?;
             let fish_i = MenuItem::with_id(app, "feed_fish", "投喂小鱼干 🐟", true, None::<&str>)?;
+            let mode_i = MenuItem::with_id(
+                app,
+                "toggle_render_mode",
+                "切换 Live2D / 经典立绘",
+                true,
+                None::<&str>,
+            )?;
             let dnd_i = MenuItem::with_id(app, "toggle_dnd", "切换勿扰模式", true, None::<&str>)?;
             let settings_i =
                 MenuItem::with_id(app, "open_settings", "联动与 AI 设置", true, None::<&str>)?;
@@ -109,7 +116,15 @@ pub fn run() {
 
             let menu = Menu::with_items(
                 app,
-                &[&show_i, &chat_i, &fish_i, &dnd_i, &settings_i, &quit_i],
+                &[
+                    &show_i,
+                    &chat_i,
+                    &fish_i,
+                    &mode_i,
+                    &dnd_i,
+                    &settings_i,
+                    &quit_i,
+                ],
             )?;
 
             let mut tray_builder = TrayIconBuilder::new()
@@ -123,7 +138,11 @@ pub fn run() {
                             let _ = win.set_focus();
                         }
                     }
-                    "open_chat" | "feed_fish" | "toggle_dnd" | "open_settings" => {
+                    "open_chat"
+                    | "feed_fish"
+                    | "toggle_render_mode"
+                    | "toggle_dnd"
+                    | "open_settings" => {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.show();
                         }

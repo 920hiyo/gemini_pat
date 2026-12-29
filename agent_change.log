@@ -53,3 +53,16 @@
 - 替换全部 5 套统一 `512×512 RGBA`（上下对齐 `y: 27..487`）高还原 Q 版透明立绘：`public/sprites/{idle,happy,angry,sleepy,dragged}.png`，大幅提升蓝紫大波浪卷发、星空裙摆透明层与表情还原度。
 - 同步更新 `src-tauri/icons/` 应用与托盘图标集。
 - 将临时生图目录 `output/` 加入 `.gitignore`。
+
+### 8. 自研 Live2D 实时分件骨骼引擎（方案 A，feature/gemini）
+- 参考 `DesktopGeminiGirl`（哈Gemi）的 2D 分件骨骼架构，编写面向紫金异色瞳星空猫娘的专属分件规范文档 `docs/live2d_parts_spec.md`（覆盖 P0 v1 20 部件与 P1 v2 扩展规范）。
+- 新增自动化分件导入与检视工具 `scripts/import_rig_parts.py`（支持自动透明裁切、可选 `--chroma-green` 绿幕去底、解剖学 Pivot 轴心计算、`rig.json` 生成及 `rig_preview_map.png` 可视化检视）。
+- 新增原型拆件脚本 `scripts/build_demo_rig.py`，基于高还原 `idle.png` 自动拆出可直接体验的 24 部件 `public/rig/gemini_v1/` 原型分件包（保留原图紫/金双色真实虹膜、独立大猫尾、两侧卷发、左右猫耳、呆毛、闭眼/笑眼与多口型）。
+- 实现前端 Canvas 2D 实时分件骨骼渲染引擎（`src/rig/types.ts`、`src/rig/spring.ts`、`src/rig/RigEngine.ts`、`src/components/Live2DRigRenderer.tsx`）：
+  - 眼白 `source-atop` 裁剪的平滑异色瞳眼球追踪；
+  - `destination-in` 渐进式上眼睑平滑眨眼（含双眨眼）、犯困半闭眼与开心 `^^` 笑眼过渡；
+  - 伪 3D 层级视差（Parallax）转头与颈部斜切；
+  - 头发、猫耳（含随机抖耳与摸头压耳）、呆毛、大猫尾（兼容 v1 单段与 v2 三段级联）独立阻尼弹簧物理；
+  - 连续摸头蹭蹭交互与气泡说话口型联动；
+  - 复用 `tauriBridge.ts` 现有窗口轮询零额外开销实现全屏鼠标视线追踪（鼠标移出桌宠窗口同样实时盯着看）。
+- 在设置面板、浏览器预览调试栏与系统托盘菜单新增「Live2D 实时骨骼 / 经典 5 态立绘」一键切换与全屏视线跟随开关，同步升级 Rust 持久化配置结构 `src-tauri/src/config.rs`（向后兼容旧版 `settings.json`）。

@@ -140,7 +140,8 @@ export async function listenWindowMoved(handler: () => void): Promise<() => void
  */
 export function startClickThroughHitTest(
   petCanvasRef: React.RefObject<HTMLCanvasElement>,
-  isPixelOpaque: (canvasX: number, canvasY: number) => boolean
+  isPixelOpaque: (canvasX: number, canvasY: number) => boolean,
+  onGlobalCursor?: (relX: number, relY: number) => void
 ): () => void {
   if (!isTauriEnv()) {
     return () => {};
@@ -166,6 +167,7 @@ export function startClickThroughHitTest(
 
       const relX = (cursor.x - winPos.x) / scale;
       const relY = (cursor.y - winPos.y) / scale;
+      onGlobalCursor?.(relX, relY);
 
       let interactive = false;
 
