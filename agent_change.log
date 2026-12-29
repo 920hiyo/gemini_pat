@@ -48,3 +48,8 @@
 - 前端 TypeScript 检查与 Vite 生产构建通过（`tsc --noEmit && vite build`）。
 - Antigravity Hook 桥接脚本（含桌宠离线 Fail-Open 场景）与 Stdio MCP 服务器自动化联调测试全部通过。
 - Docker 交叉编译成功产出原生 Windows 绿色可执行程序 `dist-windows/gemini-desk-pet.exe`（约 5.3 MB）及同目录 `dist-windows/WebView2Loader.dll`（约 157 KB），经 `objdump -p` 确认无额外 MinGW 外部 DLL 依赖。
+
+### 7. 立绘资产高还原替换（feature/gemini）
+- 替换全部 5 套统一 `512×512 RGBA`（上下对齐 `y: 27..487`）高还原 Q 版透明立绘：`public/sprites/{idle,happy,angry,sleepy,dragged}.png`，大幅提升蓝紫大波浪卷发、星空裙摆透明层与表情还原度。
+- 同步更新 `src-tauri/icons/` 应用与托盘图标集。
+- 将临时生图目录 `output/` 加入 `.gitignore`。
