@@ -1,0 +1,50 @@
+# Agent Change Log — Gemini 猫娘桌宠（Tauri 2.0 + Antigravity 联动）
+
+## 2026-12-29
+
+### 1. 美术资产生成与透明化处理
+- 基于用户提供的 Gemini 蓝紫异色瞳星空洛丽塔猫娘设定图，生成 5 套统一比例的 2.5 头身 Q 版全身立绘，并通过绿幕边缘连通 Flood-Fill + 绿边溢出消除（Green Despill）脚本统一处理为 `512×512` 透明 PNG：
+  - `public/sprites/idle.png`：傲娇托腮待机
+  - `public/sprites/happy.png`：眯眼笑抱黑猫玩偶
+  - `public/sprites/angry.png`：亮粉嫩肉垫炸毛（「门都没有！窗都给他焊死！」）
+  - `public/sprites/sleepy.png`：抱毛茸茸猫尾打盹
+  - `public/sprites/dragged.png`：被拎起惊慌悬空
+- 新增自动化批处理与图标生成脚本 `scripts/process-sprites.py`，并自动生成 Tauri 2.0 应用/托盘图标集（`src-tauri/icons/icon.ico`、`icon.png`、`32x32.png`、`128x128.png`、`128x128@2x.png`）。
+
+### 2. Tauri 2.0 前端桌面宠物与动效引擎
+- 初始化 Vite + React + TypeScript + Tauri 2.0 工程（`package.json`、`tsconfig.json`、`vite.config.ts`、`pnpm-workspace.yaml`、`index.html`）。
+- 实现核心交互与动效模块：
+  - `src/components/SpriteRenderer.tsx`：60FPS Canvas 渲染器，内置反重力悬浮、呼吸缩放、拖拽摆动、点击果冻形变、状态淡入淡出，并预留可插拔渲染接口与低分辨率 Alpha 命中遮罩（支持像素级透明鼠标穿透）。
+  - `src/components/ParticleLayer.tsx`：星芒（✦）、粉红爱心（♡）、炸毛火花与犯困 Zzz 粒子层。
+  - `src/components/SpeechBubble.tsx`、`src/data/dialogue.ts`：星空玻璃拟态气泡与零消耗本地傲娇猫娘语录库（含时段问候、摸头、连戳炸毛、投喂小鱼干、闲置打盹）。
+  - `src/components/ChatPanel.tsx`、`src/components/SettingsModal.tsx`：AI 陪伴舱、共享桌面便签、引擎切换与缩放/勿扰配置。
+  - `src/components/PreviewToolbar.tsx`：浏览器预览模式调试栏（支持一键测试五种心情及模拟 Antigravity Hooks/MCP 事件）。
+  - `src/services/tauriBridge.ts`、`src/services/aiClient.ts`：Tauri v2 IPC 封装（动态 `setIgnoreCursorEvents` 像素级穿透、窗口拖拽与系统托盘监听）与浏览器降级预览适配。
+
+### 3. Rust 后端与多模式 AI 接入（含反重力订阅兼容）
+- `src-tauri/src/lib.rs`、`src-tauri/src/main.rs`、`src-tauri/src/config.rs`：实现透明无边框置顶窗口（`shadow: false`）、系统托盘菜单（显示置顶、打开陪伴舱、投喂小鱼干、切换勿扰、设置、退出）及应用配置/便签本地持久化。
+- `src-tauri/src/bridge_server.rs`：内置纯 Rust 异步本地 HTTP 服务（`127.0.0.1:17890`），提供 `/health`、`/status`、`/event`、`/say`、`/notify` 接口实时接收 Antigravity 事件并广播到前端窗口。
+- `src-tauri/src/ai_runner.rs`：实现多引擎 AI 对话路由：
+  - `antigravity_cli`：仅在用户手动发消息时单次调用本机官方 `agy -p --output-format text`（隐藏 Windows 控制台黑框，兼容 `.exe`/`.cmd`，复用个人 Antigravity 订阅额度，不做后台轮询）。
+  - `ollama` / `openai_compat` / `gemini_api` / `offline`：支持免费本地模型、自定义兼容接口、官方 Gemini API 及纯本地模式无缝切换。
+- 配置 Tauri 2.0 权限与窗口清单：`src-tauri/tauri.conf.json`、`src-tauri/capabilities/default.json`、`src-tauri/Cargo.toml`。
+
+### 4. Antigravity 官方双向联动插件（Hooks + MCP）
+- 新增可一键安装至 `~/.gemini/config/plugins/gemini-desk-pet/` 的标准 Antigravity 插件包（`antigravity-integration/plugin/`）：
+  - `hooks.json` + `scripts/notify-pet.mjs`：监听 `SessionStart`、`PreInvocation`、`PreToolUse`、`PostToolUse`、`Stop` 生命周期事件，严格 Fail-Open 且遵守 protojson stdout 协议。
+  - `mcp_config.json` + `scripts/pet-mcp-server.mjs`：零外部依赖纯 Node.js Stdio MCP 服务器，向 Antigravity 暴露 `pet_say`、`pet_notify`、`pet_get_status` 三个工具。
+  - `rules/AGENTS.md`：向 Antigravity 说明桌宠猫娘人设与主动互动规范。
+- 提供一键安装与卸载脚本：`antigravity-integration/install-antigravity-link.ps1`、`antigravity-integration/uninstall-antigravity-link.ps1`。
+
+### 5. Docker 一键交叉编译与国内镜像加速
+- 搭建免本机 Rust 环境的 Docker 交叉编译体系（`Dockerfile`、`docker-compose.yml`、`scripts/docker-build-win.sh`、`build-windows.ps1`、`src-tauri/.cargo/config.toml`、`README.md`）。
+- 针对本地网络环境测速优化全套国内镜像：
+  - Debian APT 源：`https://mirrors.ustc.edu.cn`（HTTPS 中科大源）
+  - npm 源：`https://registry.npmmirror.com`（淘宝/阿里云源）
+  - Rustup / Crates.io：`https://rsproxy.cn` 与稀疏索引 `sparse+https://rsproxy.cn/index/`
+- 采用 `x86_64-pc-windows-gnu`（MinGW-w64）绿色单文件导出模式，自动附带 `WebView2Loader.dll` 输出至 `dist-windows/`。
+
+### 6. 验证记录
+- 前端 TypeScript 检查与 Vite 生产构建通过（`tsc --noEmit && vite build`）。
+- Antigravity Hook 桥接脚本（含桌宠离线 Fail-Open 场景）与 Stdio MCP 服务器自动化联调测试全部通过。
+- Docker 交叉编译成功产出原生 Windows 绿色可执行程序 `dist-windows/gemini-desk-pet.exe`（约 5.3 MB）及同目录 `dist-windows/WebView2Loader.dll`（约 157 KB），经 `objdump -p` 确认无额外 MinGW 外部 DLL 依赖。

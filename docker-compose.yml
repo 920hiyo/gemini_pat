@@ -1,0 +1,38 @@
+services:
+  # 一键在容器内交叉编译原生 Windows .exe 与 NSIS 安装包（全套国内镜像加速，无需本机安装 Rust）
+  build-win:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /app
+    environment:
+      NPM_CONFIG_REGISTRY: "https://registry.npmmirror.com"
+      RUSTUP_DIST_SERVER: "https://rsproxy.cn"
+      RUSTUP_UPDATE_ROOT: "https://rsproxy.cn/rustup"
+      CARGO_TERM_COLOR: "always"
+    volumes:
+      - .:/app
+      - desk_pat_node_modules:/app/node_modules
+      - desk_pat_cargo_registry:/root/.cargo/registry
+      - desk_pat_cargo_git:/root/.cargo/git
+      - desk_pat_target:/app/src-tauri/target
+    command: ["bash", "-c", "tr -d '\\r' < /app/scripts/docker-build-win.sh | bash"]
+
+  # 可选：容器化前端预览服务（浏览器打开 http://localhost:1420）
+  dev:
+    image: node:20-bookworm
+    working_dir: /app
+    environment:
+      NPM_CONFIG_REGISTRY: "https://registry.npmmirror.com"
+    ports:
+      - "1420:1420"
+    volumes:
+      - .:/app
+      - desk_pat_node_modules:/app/node_modules
+    command: ["bash", "-lc", "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"]
+
+volumes:
+  desk_pat_node_modules:
+  desk_pat_cargo_registry:
+  desk_pat_cargo_git:
+  desk_pat_target:

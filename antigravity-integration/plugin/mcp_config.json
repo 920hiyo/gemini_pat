@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "gemini-desk-pet": {
+      "command": "node",
+      "args": ["./scripts/pet-mcp-server.mjs"],
+      "env": {
+        "GEMINI_PET_BRIDGE_URL": "http://127.0.0.1:17890"
+      }
+    }
+  }
+}

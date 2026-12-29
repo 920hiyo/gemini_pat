@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-windows/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.log
+!agent_change.log
+.DS_Store
+Thumbs.db
