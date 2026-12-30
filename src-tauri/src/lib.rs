@@ -5,11 +5,43 @@ mod config;
 use ai_runner::{resolve_agy_executable, run_chat, AgyStatus, ChatRequest};
 use bridge_server::{spawn_bridge_server, RuntimePetState, BRIDGE_PORT};
 use config::{read_notes, read_settings, write_notes, write_settings, PetNote, PetSettings};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tokio::sync::RwLock;
+
+static DRAG_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn GetAsyncKeyState(v_key: i32) -> i16;
+    fn GetSystemMetrics(n_index: i32) -> i32;
+}
+
+/// 检测 Windows 物理主鼠标键（默认左键，兼容左手交换主键设置）是否仍处于按下状态
+#[cfg(target_os = "windows")]
+fn is_primary_mouse_pressed() -> bool {
+    const SM_SWAPBUTTON: i32 = 23;
+    const VK_LBUTTON: i32 = 0x01;
+    const VK_RBUTTON: i32 = 0x02;
+    unsafe {
+        let vk = if GetSystemMetrics(SM_SWAPBUTTON) != 0 {
+            VK_RBUTTON
+        } else {
+            VK_LBUTTON
+        };
+        (GetAsyncKeyState(vk) as u16 & 0x8000) != 0
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn is_primary_mouse_pressed() -> bool {
+    false
+}
 
 struct AppState {
     runtime: Arc<RwLock<RuntimePetState>>,
@@ -77,6 +109,38 @@ async fn check_agy_status(state: State<'_, AppState>) -> Result<AgyStatus, Strin
 #[tauri::command]
 async fn chat_with_ai(request: ChatRequest) -> Result<String, String> {
     run_chat(request).await
+}
+
+/// 启动原生窗口拖拽，并在独立异步任务中追踪物理鼠标主键直到真正松开后再通知前端结束拖拽态
+#[tauri::command]
+async fn start_pet_drag(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    let drag_gen = DRAG_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    window
+        .start_dragging()
+        .map_err(|e| format!("启动窗口拖拽失败: {e}"))?;
+
+    tauri::async_runtime::spawn(async move {
+        // 给原生拖拽循环留一点初始建立时间，随后持续监测物理主键状态
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        let mut released_ticks = 0u8;
+        loop {
+            if DRAG_GENERATION.load(Ordering::SeqCst) != drag_gen {
+                return;
+            }
+            if is_primary_mouse_pressed() {
+                released_ticks = 0;
+            } else {
+                released_ticks += 1;
+                if released_ticks >= 2 {
+                    let _ = app.emit("pet-drag-ended", drag_gen);
+                    return;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(30)).await;
+        }
+    });
+
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -182,7 +246,8 @@ pub fn run() {
             save_notes,
             update_pet_runtime_state,
             check_agy_status,
-            chat_with_ai
+            chat_with_ai,
+            start_pet_drag
         ])
         .run(tauri::generate_context!())
         .expect("error while running Gemini Desk Pet");

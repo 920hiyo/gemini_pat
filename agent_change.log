@@ -76,3 +76,13 @@
   - 更新 `src-tauri/.cargo/config.toml`，切换至 `linker = "rust-lld"` + `-C linker-flavor=ld.lld` + `-C link-self-contained=yes` 与 MinGW 库目录搜索路径。
   - 更新 `src-tauri/Cargo.toml` 发布配置（`lto = false`、`strip = true`、`opt-level = "s"`）。
 - **本机实测验证**：重新编译出的 `dist-windows/gemini-desk-pet.exe` 在 Windows 本机成功启动并拉起窗口（`Title=Gemini 猫娘桌宠`），且本地联动服务 `http://127.0.0.1:17890/health` 与 `/status` 返回正常，前端 IPC 交互链路验证通过。
+
+### 10. 修复拖拽期间表情未松手就提前切回的问题（feature/gemini）
+- **根因定位**：
+  1. 原实现用 `onMoved` 220ms 防抖推测拖拽结束，只要按住左键略作停顿就会误判已松手；
+  2. 进入拖拽态时未清理旧的 `moodRevertTimerRef`（如刚问候或刚摸头遗留的 3~5 秒恢复定时器），导致拖到一半被旧定时器切回 `idle`；
+  3. 静态模式 `SpriteRenderer` 切换到 `dragged` 时纵向绘制偏移略有跳动。
+- **修复方案**：
+  - 在 Rust 后端（`src-tauri/src/lib.rs`）新增 `start_pet_drag` 命令，通过 Windows `user32` 的 `GetAsyncKeyState`（兼容左手主键交换 `SM_SWAPBUTTON`）在独立异步任务中持续监测物理左键状态，仅在真正松开左键后发送 `pet-drag-ended` 事件。
+  - 在前端（`src/App.tsx`）拖拽开始时立即清理所有旧心情/打盹定时器、等待一帧确保 `dragged` 渲染后再进入系统拖拽、屏蔽拖拽期间的非拖拽心情覆写，并防止松手瞬间误触发单击。
+  - 对齐 `src/components/SpriteRenderer.tsx` 中 `dragged` 姿态的纵向锚点，消除切换跳动。

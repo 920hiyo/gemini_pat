@@ -239,9 +239,10 @@ export const SpriteRenderer = React.forwardRef<SpriteRendererHandle, PetRenderer
               ctx.restore();
             }
 
-            // 以角色脚底/中心为锚点绘制立绘
+            // 以角色脚底（站立）或衣领（被拎起）为旋转锚点绘制立绘，保持上下位置一致无跳动
             const pivotX = CANVAS_SIZE / 2 + offsetX;
-            const pivotY = activeMood === 'dragged' ? 56 + offsetY : CANVAS_SIZE - 22 + offsetY;
+            const isDraggedPose = activeMood === 'dragged' || isDraggingRef.current;
+            const pivotY = isDraggedPose ? 56 + offsetY : CANVAS_SIZE - 22 + offsetY;
             const drawSize = 232;
 
             ctx.save();
@@ -250,7 +251,7 @@ export const SpriteRenderer = React.forwardRef<SpriteRendererHandle, PetRenderer
             ctx.scale(sx, sy);
 
             const drawX = -drawSize / 2;
-            const drawY = activeMood === 'dragged' ? -36 : -drawSize + 8;
+            const drawY = isDraggedPose ? -22 : -drawSize + 8;
 
             const prevImg = imagesRef.current[prevMoodRef.current];
             const curImg = imagesRef.current[activeMood];

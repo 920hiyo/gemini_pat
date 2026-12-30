@@ -15,8 +15,8 @@ import {
 import {
   isTauriEnv,
   listenBridgeEvents,
+  listenDragEnded,
   listenTrayActions,
-  listenWindowMoved,
   loadNotes,
   loadSettings,
   reportPetState,
@@ -70,7 +70,8 @@ export const App: React.FC = () => {
   const bubbleTimerRef = useRef<number | null>(null);
   const moodRevertTimerRef = useRef<number | null>(null);
   const sleepTimerRef = useRef<number | null>(null);
-  const dragMoveEndTimerRef = useRef<number | null>(null);
+  const isDraggingRef = useRef<boolean>(false);
+  const lastDragEndTsRef = useRef<number>(0);
   const pokeStreakRef = useRef<{ count: number; lastTs: number }>({ count: 0, lastTs: 0 });
   const interactionsRef = useRef<number>(0);
   const settingsRef = useRef<PetSettings>(settings);
@@ -111,14 +112,20 @@ export const App: React.FC = () => {
 
   const setMoodTemporary = useCallback(
     (nextMood: PetMood, revertAfterMs?: number) => {
+      // 拖拽期间保持被拎起表情，避免外部定时器或事件提前切回
+      if (isDraggingRef.current && nextMood !== 'dragged') {
+        return;
+      }
       setMood(nextMood);
       if (moodRevertTimerRef.current !== null) {
         window.clearTimeout(moodRevertTimerRef.current);
         moodRevertTimerRef.current = null;
       }
-      if (revertAfterMs && nextMood !== 'sleepy') {
+      if (revertAfterMs && nextMood !== 'sleepy' && nextMood !== 'dragged') {
         moodRevertTimerRef.current = window.setTimeout(() => {
-          setMood('idle');
+          if (!isDraggingRef.current) {
+            setMood('idle');
+          }
         }, revertAfterMs);
       }
       interactionsRef.current += 1;
@@ -127,6 +134,16 @@ export const App: React.FC = () => {
     },
     [resetSleepTimer]
   );
+
+  const finishDrag = useCallback(() => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    lastDragEndTsRef.current = Date.now();
+    setIsDragging(false);
+    rendererRef.current?.triggerSquish(0.5);
+    setMoodTemporary('idle', 2500);
+    showBubble(pickRandom(PET_DIALOGUES.dragEnd), 3200);
+  }, [setMoodTemporary, showBubble]);
 
   // 处理来自 Antigravity Hooks / MCP 的实时事件
   const handleBridgeEvent = useCallback(
@@ -174,7 +191,7 @@ export const App: React.FC = () => {
 
     let cleanupBridge = () => {};
     let cleanupTray = () => {};
-    let cleanupMoved = () => {};
+    let cleanupDragEnded = () => {};
 
     void listenBridgeEvents(handleBridgeEvent).then((fn) => {
       cleanupBridge = fn;
@@ -218,22 +235,10 @@ export const App: React.FC = () => {
       cleanupTray = fn;
     });
 
-    void listenWindowMoved(() => {
-      if (dragMoveEndTimerRef.current !== null) {
-        window.clearTimeout(dragMoveEndTimerRef.current);
-      }
-      dragMoveEndTimerRef.current = window.setTimeout(() => {
-        setIsDragging((dragging) => {
-          if (dragging) {
-            rendererRef.current?.triggerSquish(0.5);
-            setMoodTemporary('idle', 2500);
-            showBubble(pickRandom(PET_DIALOGUES.dragEnd), 3200);
-          }
-          return false;
-        });
-      }, 220);
+    void listenDragEnded(() => {
+      finishDrag();
     }).then((fn) => {
-      cleanupMoved = fn;
+      cleanupDragEnded = fn;
     });
 
     const updateGazeFromRel = (relX: number, relY: number) => {
@@ -264,7 +269,7 @@ export const App: React.FC = () => {
     return () => {
       cleanupBridge();
       cleanupTray();
-      cleanupMoved();
+      cleanupDragEnded();
       stopHitTest();
       if (!isTauriEnv()) {
         window.removeEventListener('pointermove', onBrowserPointerMove);
@@ -273,11 +278,10 @@ export const App: React.FC = () => {
       if (talkTimerRef.current !== null) window.clearTimeout(talkTimerRef.current);
       if (moodRevertTimerRef.current !== null) window.clearTimeout(moodRevertTimerRef.current);
       if (sleepTimerRef.current !== null) window.clearTimeout(sleepTimerRef.current);
-      if (dragMoveEndTimerRef.current !== null) window.clearTimeout(dragMoveEndTimerRef.current);
     };
-  }, [handleBridgeEvent, setMoodTemporary, showBubble]);
+  }, [finishDrag, handleBridgeEvent, setMoodTemporary, showBubble]);
 
-  // 鼠标拖拽（超过 6px 阈值即触发原生无卡顿窗口拖拽并切换被拎悬空姿态）
+  // 鼠标拖拽（超过 6px 阈值即切换被拎起表情，并持续保持直到物理左键真正松开）
   const handlePetPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
     setMenuOpen(false);
@@ -290,22 +294,32 @@ export const App: React.FC = () => {
       if (!startedDrag && dist > 6) {
         startedDrag = true;
         window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
 
+        // 清除所有可能覆盖拖拽表情的旧定时器（欢迎语、摸头、打盹定时器等）
+        if (moodRevertTimerRef.current !== null) {
+          window.clearTimeout(moodRevertTimerRef.current);
+          moodRevertTimerRef.current = null;
+        }
+        if (sleepTimerRef.current !== null) {
+          window.clearTimeout(sleepTimerRef.current);
+          sleepTimerRef.current = null;
+        }
+
+        isDraggingRef.current = true;
         setIsDragging(true);
         setMood('dragged');
         showBubble(pickRandom(PET_DIALOGUES.dragStart), 2600);
 
         if (isTauriEnv()) {
-          void startWindowDrag();
-        } else {
-          // 浏览器预览下模拟拎起 1.5 秒后缓降
-          window.setTimeout(() => {
-            setIsDragging(false);
-            rendererRef.current?.triggerSquish(0.5);
-            setMoodTemporary('idle');
-            showBubble(pickRandom(PET_DIALOGUES.dragEnd), 3000);
-          }, 1400);
+          window.removeEventListener('pointerup', onUp);
+          // 等待一帧让 dragged 表情完成渲染后再进入系统原生窗口拖拽
+          window.requestAnimationFrame(() => {
+            if (isDraggingRef.current) {
+              void startWindowDrag().catch(() => {
+                finishDrag();
+              });
+            }
+          });
         }
       }
     };
@@ -313,6 +327,9 @@ export const App: React.FC = () => {
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      if (startedDrag && !isTauriEnv()) {
+        finishDrag();
+      }
     };
 
     window.addEventListener('pointermove', onMove);
@@ -321,7 +338,7 @@ export const App: React.FC = () => {
 
   // 单击互动：点头部摸头撒娇；连点身体触发炸毛吐槽！
   const handlePetClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (isDragging) return;
+    if (isDraggingRef.current || Date.now() - lastDragEndTsRef.current < 260) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const relY = (e.clientY - rect.top) / rect.height;
     rendererRef.current?.triggerSquish(0.55);

@@ -94,8 +94,17 @@ export async function checkAgyStatus(): Promise<AgyStatus> {
 
 export async function startWindowDrag(): Promise<void> {
   if (!isTauriEnv()) return;
-  const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-  await getCurrentWebviewWindow().startDragging();
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('start_pet_drag');
+}
+
+export async function listenDragEnded(handler: () => void): Promise<() => void> {
+  if (!isTauriEnv()) return () => {};
+  const { listen } = await import('@tauri-apps/api/event');
+  const unlisten = await listen('pet-drag-ended', () => {
+    handler();
+  });
+  return unlisten;
 }
 
 export async function listenBridgeEvents(
