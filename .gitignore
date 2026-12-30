@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-windows/
 output/
+assets_raw/
 src-tauri/target/
 src-tauri/gen/schemas/
 __pycache__/

@@ -39,6 +39,8 @@ PART_SPECS: dict[str, tuple[int, str, bool, tuple[float, float]]] = {
     "skirt_back": (8, "body", False, (0.50, 0.12)),
     "leg_R": (9, "body", False, (0.50, 0.08)),
     "leg_L": (10, "body", False, (0.50, 0.08)),
+    "arm_R": (11, "body", False, (0.78, 0.16)),
+    "arm_L": (14, "body", False, (0.22, 0.16)),
     "arm_R_upper": (11, "body", False, (0.78, 0.18)),
     "arm_R_lower": (12, "arm_R_upper", False, (0.68, 0.16)),
     "hand_R_open": (13, "arm_R_lower", False, (0.55, 0.22)),
@@ -94,6 +96,7 @@ PART_SPECS: dict[str, tuple[int, str, bool, tuple[float, float]]] = {
     "sweat": (74, "head", True, (0.50, 0.20)),
     # 可选前景道具/装扮
     "hand_chin": (76, "head", False, (0.40, 0.85)),
+    "hand_paw_R": (77, "body", True, (0.75, 0.72)),
     "prop_black_cat": (78, "body", True, (0.50, 0.50)),
     "outfit_headphones": (80, "head", True, (0.50, 0.50)),
 }
@@ -164,6 +167,10 @@ def export_rig(src_dir: Path, out_dir: Path, chroma_green: bool = False) -> None
 
     for idx, png_path in enumerate(png_files):
         pid = png_path.stem
+        # 自动跳过仅作参考对齐用的基准母图
+        if pid in {"base_apose", "reference", "rig_preview_map"}:
+            print(f"ℹ️ 跳过参考母图: {png_path.name}")
+            continue
         img = Image.open(png_path).convert("RGBA")
         if chroma_green:
             img = chroma_key_green(img)

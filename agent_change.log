@@ -92,3 +92,7 @@
   - 待机 / 思考 / 连续摸头 / 说话口型保持 Live2D 实时分件骨骼（全屏紫金异色瞳跟随、眨眼、随机抖耳、呆毛/卷发/大猫尾弹簧物理）；
   - 触发 `happy`（抱黑猫玩偶）、`angry`（亮粉嫩肉垫）、`sleepy`（抱尾蜷缩打盹）、`dragged`（屈腿惊慌悬空）时，直接复用 `public/sprites/*.png` 高还原精绘，通过离屏整层合成实现 `240ms` 无接缝交叉淡化 + 轻微弹性缩放衔接，并共享呼吸、拖拽摇摆、弹跳与反重力光环物理。
 - 优化 `scripts/build_demo_rig.py`：闭嘴直接提取 `idle.png` 原画小嘴像素，闭眼弧线、笑眼与张嘴口型改用 4 倍超采样抗锯齿重绘，同步更新 `public/rig/gemini_v1/`。
+
+### 12. 编写 v2 全身动态小人分件清单并同步导入工具（feature/gemini）
+- 新增给 GPT / 绘图 Agent 直接执行的完整分件清单 `docs/live2d_v2_checklist.md`（包含 1 张 `base_apose.png` 基准母图 + 40 个 P0 核心全身关节/表情部件 + P1 进阶道具件）。
+- 升级 `scripts/import_rig_parts.py` 支持整臂（`arm_R/L`）、亮肉垫手势（`hand_paw_R`）、自动跳过 `base_apose.png` 参考母图，并在 `.gitignore` 中忽略大体积原图草稿目录 `assets_raw/`。
