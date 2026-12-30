@@ -36,4 +36,7 @@ RUN apt-get -o Acquire::Retries=5 update \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends pkg-config libayatana-appindicator3-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# 暴露 Rust 1.101 自带的新版 rust-lld 到 PATH，彻底绕开 Debian Bookworm 旧版 binutils 2.40 的 PE TLS 崩溃
+RUN ln -sf "$(find /root/.rustup -name rust-lld | head -n 1)" /usr/local/bin/rust-lld
+
 WORKDIR /app

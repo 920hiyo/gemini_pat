@@ -10,5 +10,13 @@ retry = 5
 git-fetch-with-cli = true
 
 [target.x86_64-pc-windows-gnu]
-linker = "x86_64-w64-mingw32-gcc"
+# 使用 Rust 工具链自带的 rust-lld + self-contained MinGW CRT，
+# 解决 Debian Bookworm 旧版 GNU ld 2.40 导致的 Windows 启动 0xc0000005 TLS 崩溃
+linker = "rust-lld"
 ar = "x86_64-w64-mingw32-ar"
+rustflags = [
+  "-C", "linker-flavor=ld.lld",
+  "-C", "link-self-contained=yes",
+  "-L", "native=/usr/x86_64-w64-mingw32/lib",
+  "-L", "native=/usr/lib/gcc/x86_64-w64-mingw32/12-win32",
+]

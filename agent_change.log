@@ -66,3 +66,13 @@
   - 连续摸头蹭蹭交互与气泡说话口型联动；
   - 复用 `tauriBridge.ts` 现有窗口轮询零额外开销实现全屏鼠标视线追踪（鼠标移出桌宠窗口同样实时盯着看）。
 - 在设置面板、浏览器预览调试栏与系统托盘菜单新增「Live2D 实时骨骼 / 经典 5 态立绘」一键切换与全屏视线跟随开关，同步升级 Rust 持久化配置结构 `src-tauri/src/config.rs`（向后兼容旧版 `settings.json`）。
+
+## 2026-12-30
+
+### 9. 修复 Windows 交叉编译 `.exe` 启动 `0xc0000005` 崩溃（feature/gemini）
+- **根因定位**：通过 Windows 事件日志与 `addr2line` 符号反查定位到崩溃发生在 `std::rt::init -> std::thread::current::id::get`（PE64 TLS 读取）；进一步最小复现证实 Debian Bookworm 容器自带的旧版 GNU `ld 2.40` 链接 Rust 1.101 `x86_64-pc-windows-gnu` 时会破坏 PE TLS 段初始化。
+- **修复方案**：
+  - 在 `Dockerfile` 与 `scripts/docker-build-win.sh` 中将 Rust 工具链自带的新版 `rust-lld` 链接到 `/usr/local/bin/rust-lld`。
+  - 更新 `src-tauri/.cargo/config.toml`，切换至 `linker = "rust-lld"` + `-C linker-flavor=ld.lld` + `-C link-self-contained=yes` 与 MinGW 库目录搜索路径。
+  - 更新 `src-tauri/Cargo.toml` 发布配置（`lto = false`、`strip = true`、`opt-level = "s"`）。
+- **本机实测验证**：重新编译出的 `dist-windows/gemini-desk-pet.exe` 在 Windows 本机成功启动并拉起窗口（`Title=Gemini 猫娘桌宠`），且本地联动服务 `http://127.0.0.1:17890/health` 与 `/status` 返回正常，前端 IPC 交互链路验证通过。

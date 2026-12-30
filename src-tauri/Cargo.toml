@@ -20,8 +20,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-uti
 reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls"] }
 
 [profile.release]
-panic = "abort"
-codegen-units = 1
-lto = true
-opt-level = "s"
+# 配合 rust-lld 去除调试符号，保持约 6~8MB 轻量单文件体积
+lto = false
 strip = true
+opt-level = "s"
