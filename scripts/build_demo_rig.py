@@ -167,28 +167,29 @@ def build_prototype_rig(idle_path: Path, out_dir: Path) -> None:
         lash_mask = blur_mask((lash_zone & is_dark_ink).astype(np.float32), 0.45)
         save_masked_layer(arr, lash_mask, work_dir / f"eye_{side}_lashes_upper.png")
 
-        # 7d. 闭眼弧线与开心弯月笑眼
-        closed_img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        cd = ImageDraw.Draw(closed_img)
+        # 7d. 4倍超采样抗锯齿精细闭眼弧线与开心弯月笑眼（两端收尖，贴合原画纤细睫毛质感）
+        scale4 = 4
+        closed_hi = Image.new("RGBA", (w * scale4, h * scale4), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(closed_hi)
         cd.arc(
-            [scx - srx - 1, scy - sry * 0.9, scx + srx + 1, scy + sry * 0.95],
-            start=15,
-            end=165,
-            fill=(*lash_ink, 255),
-            width=4,
+            [(scx - srx - 1) * scale4, (scy - sry * 0.8) * scale4, (scx + srx + 1) * scale4, (scy + sry * 0.85) * scale4],
+            start=16,
+            end=164,
+            fill=(*lash_ink, 245),
+            width=11,
         )
-        closed_img.save(work_dir / f"eye_{side}_closed.png", "PNG")
+        closed_hi.resize((w, h), Image.Resampling.LANCZOS).save(work_dir / f"eye_{side}_closed.png", "PNG")
 
-        happy_img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        hd = ImageDraw.Draw(happy_img)
+        happy_hi = Image.new("RGBA", (w * scale4, h * scale4), (0, 0, 0, 0))
+        hd = ImageDraw.Draw(happy_hi)
         hd.arc(
-            [scx - srx, scy - sry * 0.55, scx + srx, scy + sry * 1.25],
-            start=195,
-            end=345,
-            fill=(*lash_ink, 255),
-            width=4,
+            [(scx - srx) * scale4, (scy - sry * 0.45) * scale4, (scx + srx) * scale4, (scy + sry * 1.15) * scale4],
+            start=196,
+            end=344,
+            fill=(*lash_ink, 245),
+            width=11,
         )
-        happy_img.save(work_dir / f"eye_{side}_happy.png", "PNG")
+        happy_hi.resize((w, h), Image.Resampling.LANCZOS).save(work_dir / f"eye_{side}_happy.png", "PNG")
 
         # 7e. 在 face_base 上完整补全左右眼眶皮肤（包括紫瞳区域，仅保留眼眶上方极少数刘海发梢）
         eye_inpaint = make_soft_ellipse_mask(h, w, scx, scy - 0.5, srx + 3.8, sry + 3.8, feather=2.2)
@@ -197,30 +198,51 @@ def build_prototype_rig(idle_path: Path, out_dir: Path) -> None:
         for ch in range(3):
             face_arr[:, :, ch] = face_arr[:, :, ch] * (1.0 - inpaint_k) + skin[ch] * inpaint_k
 
-    # 8. 嘴巴提取与多口型生成
+    # 8. 嘴巴提取与多口型生成（闭嘴直接取原图精致小嘴像素，张嘴用 4 倍超采样柔润绘制）
     mcx, mcy = 268.5, 184.0
-    mouth_zone = make_soft_ellipse_mask(h, w, mcx, mcy, 6.5, 4.5, feather=1.0)
+    mouth_zone = make_soft_ellipse_mask(h, w, mcx, mcy, 6.5, 4.5, feather=1.2)
+    # 直接保留原图的小嘴像素（按与周围肤色色差提取透明掩码，100% 还原原画质感）
+    color_diff = np.linalg.norm(arr[:, :, :3] - skin[None, None, :], axis=2)
+    orig_mouth_alpha = np.clip((color_diff - 10.0) / 26.0, 0.0, 1.0) * mouth_zone
+    save_masked_layer(arr, orig_mouth_alpha, work_dir / "mouth_closed.png")
 
-    mouth_closed = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    mcd = ImageDraw.Draw(mouth_closed)
-    mcd.arc([mcx - 4.5, mcy - 1.5, mcx + 4.5, mcy + 4.5], start=200, end=340, fill=(138, 88, 96, 235), width=2)
-    mouth_closed.save(work_dir / "mouth_closed.png", "PNG")
+    scale4 = 4
+    mouth_open_hi = Image.new("RGBA", (w * scale4, h * scale4), (0, 0, 0, 0))
+    mod = ImageDraw.Draw(mouth_open_hi)
+    mod.ellipse(
+        [(mcx - 5.2) * scale4, (mcy - 2.6) * scale4, (mcx + 5.2) * scale4, (mcy + 5.4) * scale4],
+        fill=(226, 124, 140, 240),
+        outline=(128, 74, 88, 235),
+        width=5,
+    )
+    mod.ellipse(
+        [(mcx - 3.0) * scale4, (mcy + 1.2) * scale4, (mcx + 3.0) * scale4, (mcy + 4.8) * scale4],
+        fill=(252, 174, 184, 240),
+    )
+    mouth_open_hi.resize((w, h), Image.Resampling.LANCZOS).save(work_dir / "mouth_open.png", "PNG")
 
-    mouth_open = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    mod = ImageDraw.Draw(mouth_open)
-    mod.ellipse([mcx - 6.0, mcy - 3.5, mcx + 6.0, mcy + 6.5], fill=(225, 118, 134, 245), outline=(120, 68, 82, 240), width=2)
-    mod.ellipse([mcx - 3.5, mcy + 1.5, mcx + 3.5, mcy + 5.8], fill=(250, 168, 178, 245))
-    mouth_open.save(work_dir / "mouth_open.png", "PNG")
+    mouth_happy_hi = Image.new("RGBA", (w * scale4, h * scale4), (0, 0, 0, 0))
+    mhd = ImageDraw.Draw(mouth_happy_hi)
+    mhd.chord(
+        [(mcx - 6.8) * scale4, (mcy - 3.4) * scale4, (mcx + 6.8) * scale4, (mcy + 7.2) * scale4],
+        start=0,
+        end=180,
+        fill=(236, 134, 150, 240),
+        outline=(128, 74, 88, 235),
+        width=5,
+    )
+    mouth_happy_hi.resize((w, h), Image.Resampling.LANCZOS).save(work_dir / "mouth_happy.png", "PNG")
 
-    mouth_happy = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    mhd = ImageDraw.Draw(mouth_happy)
-    mhd.chord([mcx - 8.0, mcy - 4.5, mcx + 8.0, mcy + 8.5], start=0, end=180, fill=(235, 128, 146, 245), outline=(120, 68, 82, 240), width=2)
-    mouth_happy.save(work_dir / "mouth_happy.png", "PNG")
-
-    mouth_pout = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    mpd = ImageDraw.Draw(mouth_pout)
-    mpd.arc([mcx - 6.5, mcy - 2.0, mcx + 6.5, mcy + 7.0], start=195, end=345, fill=(130, 72, 86, 245), width=2)
-    mouth_pout.save(work_dir / "mouth_pout.png", "PNG")
+    mouth_pout_hi = Image.new("RGBA", (w * scale4, h * scale4), (0, 0, 0, 0))
+    mpd = ImageDraw.Draw(mouth_pout_hi)
+    mpd.arc(
+        [(mcx - 5.5) * scale4, (mcy - 1.5) * scale4, (mcx + 5.5) * scale4, (mcy + 6.0) * scale4],
+        start=196,
+        end=344,
+        fill=(132, 76, 90, 240),
+        width=6,
+    )
+    mouth_pout_hi.resize((w, h), Image.Resampling.LANCZOS).save(work_dir / "mouth_pout.png", "PNG")
 
     for ch in range(3):
         face_arr[:, :, ch] = face_arr[:, :, ch] * (1.0 - mouth_zone) + skin[ch] * mouth_zone

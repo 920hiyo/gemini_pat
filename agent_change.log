@@ -86,3 +86,9 @@
   - 在 Rust 后端（`src-tauri/src/lib.rs`）新增 `start_pet_drag` 命令，通过 Windows `user32` 的 `GetAsyncKeyState`（兼容左手主键交换 `SM_SWAPBUTTON`）在独立异步任务中持续监测物理左键状态，仅在真正松开左键后发送 `pet-drag-ended` 事件。
   - 在前端（`src/App.tsx`）拖拽开始时立即清理所有旧心情/打盹定时器、等待一帧确保 `dragged` 渲染后再进入系统拖拽、屏蔽拖拽期间的非拖拽心情覆写，并防止松手瞬间误触发单击。
   - 对齐 `src/components/SpriteRenderer.tsx` 中 `dragged` 姿态的纵向锚点，消除切换跳动。
+
+### 11. Live2D 动态模式复用精绘多表情并加入平滑动作过渡（feature/gemini）
+- 改造 `src/rig/RigEngine.ts` 实现 **Live2D 实时骨骼 + 高还原精绘表情混合过渡引擎**：
+  - 待机 / 思考 / 连续摸头 / 说话口型保持 Live2D 实时分件骨骼（全屏紫金异色瞳跟随、眨眼、随机抖耳、呆毛/卷发/大猫尾弹簧物理）；
+  - 触发 `happy`（抱黑猫玩偶）、`angry`（亮粉嫩肉垫）、`sleepy`（抱尾蜷缩打盹）、`dragged`（屈腿惊慌悬空）时，直接复用 `public/sprites/*.png` 高还原精绘，通过离屏整层合成实现 `240ms` 无接缝交叉淡化 + 轻微弹性缩放衔接，并共享呼吸、拖拽摇摆、弹跳与反重力光环物理。
+- 优化 `scripts/build_demo_rig.py`：闭嘴直接提取 `idle.png` 原画小嘴像素，闭眼弧线、笑眼与张嘴口型改用 4 倍超采样抗锯齿重绘，同步更新 `public/rig/gemini_v1/`。

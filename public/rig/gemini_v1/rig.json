@@ -22,7 +22,7 @@
   ],
   "mouthCenter": [
     268.5,
-    183.5
+    184.5
   ],
   "parts": [
     {
@@ -269,14 +269,14 @@
       "id": "eye_R_closed",
       "zIndex": 36,
       "bounds": {
-        "x": 220,
-        "y": 160,
-        "w": 36,
+        "x": 219,
+        "y": 159,
+        "w": 37,
         "h": 12
       },
       "pivot": [
-        238.0,
-        166.0
+        237.5,
+        165.0
       ],
       "overlay": true,
       "parent": "head"
@@ -286,13 +286,13 @@
       "zIndex": 37,
       "bounds": {
         "x": 280,
-        "y": 164,
+        "y": 163,
         "w": 35,
         "h": 12
       },
       "pivot": [
         297.5,
-        170.0
+        169.0
       ],
       "overlay": true,
       "parent": "head"
@@ -301,14 +301,14 @@
       "id": "eye_R_happy",
       "zIndex": 38,
       "bounds": {
-        "x": 221,
-        "y": 152,
-        "w": 34,
+        "x": 220,
+        "y": 153,
+        "w": 35,
         "h": 12
       },
       "pivot": [
-        238.0,
-        158.0
+        237.5,
+        159.0
       ],
       "overlay": true,
       "parent": "head"
@@ -318,13 +318,13 @@
       "zIndex": 39,
       "bounds": {
         "x": 281,
-        "y": 157,
+        "y": 158,
         "w": 33,
-        "h": 12
+        "h": 11
       },
       "pivot": [
         297.5,
-        163.0
+        163.5
       ],
       "overlay": true,
       "parent": "head"
@@ -333,14 +333,14 @@
       "id": "mouth_closed",
       "zIndex": 44,
       "bounds": {
-        "x": 262,
-        "y": 180,
-        "w": 13,
+        "x": 264,
+        "y": 181,
+        "w": 9,
         "h": 7
       },
       "pivot": [
         268.5,
-        183.5
+        184.5
       ],
       "overlay": false,
       "parent": "head"
@@ -349,10 +349,10 @@
       "id": "mouth_open",
       "zIndex": 45,
       "bounds": {
-        "x": 260,
-        "y": 178,
-        "w": 17,
-        "h": 15
+        "x": 261,
+        "y": 179,
+        "w": 15,
+        "h": 13
       },
       "pivot": [
         268.5,
@@ -365,14 +365,14 @@
       "id": "mouth_happy",
       "zIndex": 46,
       "bounds": {
-        "x": 258,
-        "y": 184,
-        "w": 21,
+        "x": 259,
+        "y": 183,
+        "w": 19,
         "h": 11
       },
       "pivot": [
         268.5,
-        189.5
+        188.5
       ],
       "overlay": true,
       "parent": "head"
@@ -381,13 +381,13 @@
       "id": "mouth_pout",
       "zIndex": 47,
       "bounds": {
-        "x": 260,
+        "x": 261,
         "y": 180,
-        "w": 18,
+        "w": 15,
         "h": 8
       },
       "pivot": [
-        269.0,
+        268.5,
         184.0
       ],
       "overlay": true,

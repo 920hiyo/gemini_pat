@@ -1,5 +1,16 @@
+import type { PetMood } from '../types/pet';
 import { Spring1D, clamp, lerp, smoothstep } from './spring';
 import type { RigControlInput, RigManifest, RigPartDef } from './types';
+
+/** 复用静态精绘的高表现力整图姿势，与 Live2D 待机实时骨骼平滑过渡衔接 */
+const POSE_OVERLAY_SPRITES: Partial<Record<PetMood, string>> = {
+  happy: '/sprites/happy.png',
+  angry: '/sprites/angry.png',
+  sleepy: '/sprites/sleepy.png',
+  dragged: '/sprites/dragged.png',
+};
+
+const POSE_TRANSITION_SEC = 0.24;
 
 /** 各部位伪 3D 转头视差深度（正值随转头同向移动，负值反向营造纵深） */
 const DEPTH_X: Record<string, number> = {
@@ -62,8 +73,16 @@ export class Live2DRigEngine {
   private partsById = new Map<string, RigPartDef>();
   private orderedParts: RigPartDef[] = [];
   private textures = new Map<string, HTMLImageElement>();
+  private poseSprites = new Map<PetMood, HTMLImageElement>();
   private eyeScratch: Record<'R' | 'L', EyeScratch | null> = { R: null, L: null };
+  private rigLayerCanvas: HTMLCanvasElement | null = null;
   private loaded = false;
+
+  // Live2D 实时骨骼 <-> 精绘表情整图平滑交叉过渡状态
+  private activeOverlayMood: PetMood | null = null;
+  private prevOverlayMood: PetMood | null = null;
+  private overlayBlend = 0; // 0 = 纯 Live2D 骨骼，1 = 纯精绘表情
+  private overlaySwapBlend = 1; // 两个精绘表情直接切换时的平滑进度（如 happy -> dragged）
 
   // 实时物理与状态变量
   private t = 0;
@@ -140,6 +159,24 @@ export class Live2DRigEngine {
         .filter((p) => this.textures.has(p.id))
         .sort((a, b) => a.zIndex - b.zIndex);
       this.manifest = manifest;
+
+      // 同步预加载 4 套精绘表情整图（happy / angry / sleepy / dragged），用于 Live2D 混合过渡复用
+      const poseEntries = await Promise.all(
+        (Object.entries(POSE_OVERLAY_SPRITES) as Array<[PetMood, string]>).map(
+          ([moodKey, url]) =>
+            new Promise<[PetMood, HTMLImageElement | null]>((resolve) => {
+              const img = new Image();
+              img.src = url;
+              img.onload = () => resolve([moodKey, img]);
+              img.onerror = () => resolve([moodKey, null]);
+            })
+        )
+      );
+      this.poseSprites.clear();
+      for (const [moodKey, img] of poseEntries) {
+        if (img) this.poseSprites.set(moodKey, img);
+      }
+
       this.loaded = this.orderedParts.length > 0;
       return this.loaded;
     } catch {
@@ -333,6 +370,45 @@ export class Live2DRigEngine {
     } else {
       this.squish = 0;
     }
+
+    // 7. Live2D 实时骨骼 <-> 精绘表情整图（happy / angry / sleepy / dragged）丝滑交叉过渡
+    const wantedOverlay: PetMood | null =
+      input.isDragging || input.mood === 'dragged'
+        ? this.poseSprites.has('dragged')
+          ? 'dragged'
+          : null
+        : input.mood !== 'idle' && this.poseSprites.has(input.mood)
+        ? input.mood
+        : null;
+
+    const blendStep = safeDt / POSE_TRANSITION_SEC;
+    if (wantedOverlay !== null) {
+      if (this.activeOverlayMood !== wantedOverlay) {
+        // 如果之前已经处于另一种精绘表情，直接平滑互切（不经过 idle 闪回）
+        if (this.activeOverlayMood !== null && this.overlayBlend > 0.15) {
+          this.prevOverlayMood = this.activeOverlayMood;
+          this.overlaySwapBlend = 0;
+        } else {
+          this.prevOverlayMood = null;
+          this.overlaySwapBlend = 1;
+        }
+        this.activeOverlayMood = wantedOverlay;
+        this.squish = Math.max(this.squish, 0.36);
+      }
+      this.overlayBlend = clamp(this.overlayBlend + blendStep, 0, 1);
+      if (this.overlaySwapBlend < 1) {
+        this.overlaySwapBlend = clamp(this.overlaySwapBlend + blendStep * 1.25, 0, 1);
+      }
+    } else {
+      if (this.overlayBlend > 0) {
+        this.overlayBlend = clamp(this.overlayBlend - blendStep, 0, 1);
+        if (this.overlayBlend <= 0.001) {
+          this.activeOverlayMood = null;
+          this.prevOverlayMood = null;
+          this.overlaySwapBlend = 1;
+        }
+      }
+    }
   }
 
   render(ctx: CanvasRenderingContext2D, displaySize: number, input: RigControlInput): void {
@@ -368,26 +444,97 @@ export class Live2DRigEngine {
     const originX = (displaySize - m.canvasWidth * drawScale) / 2 + bounceX;
     const originY = displaySize - m.canvasHeight * drawScale - displaySize * 0.055 + floatY;
 
-    ctx.save();
-    ctx.translate(originX, originY);
-    ctx.scale(drawScale, drawScale);
+    const easeOverlay = smoothstep(this.overlayBlend);
+    const rigAlpha = 1 - easeOverlay;
+    const isDraggedPose =
+      this.activeOverlayMood === 'dragged' || input.mood === 'dragged' || input.isDragging;
 
-    // 整体呼吸与按压果冻缩放（拖拽悬空时绕偏上锚点摇摆，站立时绕脚底中轴）
+    // 整体呼吸、果冻弹跳与旋转变换（Live2D 骨骼与复用精绘表情共用同一套物理参数，衔接零违和！）
     const bodyAnchorX = m.canvasWidth * 0.5;
-    const bodyAnchorY =
-      input.mood === 'dragged' || input.isDragging
-        ? m.canvasHeight * 0.22
-        : m.canvasHeight * 0.94;
+    const bodyAnchorY = isDraggedPose ? m.canvasHeight * 0.16 : m.canvasHeight * 0.94;
     const sqWave = this.squish > 0 ? Math.sin(t * 26) * this.squish * 0.065 : 0;
-    const bodySx = 1 - breath * 0.008 + sqWave;
-    const bodySy = 1 + breath * 0.011 - sqWave;
+    // 切换过渡中点加一点微小的弹性缩放（呼吸衔接感）
+    const transitionPop = Math.sin(easeOverlay * Math.PI) * 0.025;
+    const bodySx = 1 - breath * 0.008 + sqWave + transitionPop;
+    const bodySy = 1 + breath * 0.011 - sqWave - transitionPop * 0.6;
     const bodyRot = (this.bodyRollSpring.x * Math.PI) / 180;
 
-    ctx.translate(bodyAnchorX, bodyAnchorY);
-    ctx.rotate(bodyRot);
-    ctx.scale(bodySx, bodySy);
-    ctx.translate(-bodyAnchorX, -bodyAnchorY);
+    // A. 绘制 Live2D 实时骨骼层（当 rigAlpha > 0.01 时）
+    if (rigAlpha > 0.01) {
+      if (rigAlpha >= 0.99) {
+        ctx.save();
+        ctx.translate(originX, originY);
+        ctx.scale(drawScale, drawScale);
+        ctx.translate(bodyAnchorX, bodyAnchorY);
+        ctx.rotate(bodyRot);
+        ctx.scale(bodySx, bodySy);
+        ctx.translate(-bodyAnchorX, -bodyAnchorY);
+        this.renderRigParts(ctx, m, breath, input);
+        ctx.restore();
+      } else {
+        // 过渡帧先离屏合成整个分件骨骼再按整体透明度淡出，避免内部各图层彼此透出重叠接缝
+        const bufSize = Math.max(m.canvasWidth, m.canvasHeight);
+        if (!this.rigLayerCanvas) {
+          this.rigLayerCanvas = document.createElement('canvas');
+        }
+        if (this.rigLayerCanvas.width !== bufSize || this.rigLayerCanvas.height !== bufSize) {
+          this.rigLayerCanvas.width = bufSize;
+          this.rigLayerCanvas.height = bufSize;
+        }
+        const rctx = this.rigLayerCanvas.getContext('2d');
+        if (rctx) {
+          rctx.clearRect(0, 0, bufSize, bufSize);
+          this.renderRigParts(rctx, m, breath, input);
 
+          ctx.save();
+          ctx.globalAlpha = rigAlpha;
+          ctx.translate(originX, originY);
+          ctx.scale(drawScale, drawScale);
+          ctx.translate(bodyAnchorX, bodyAnchorY);
+          ctx.rotate(bodyRot);
+          ctx.scale(bodySx, bodySy);
+          ctx.translate(-bodyAnchorX, -bodyAnchorY);
+          ctx.drawImage(this.rigLayerCanvas, 0, 0, m.canvasWidth, m.canvasHeight);
+          ctx.restore();
+        }
+      }
+    }
+
+    // B. 绘制复用的精绘表情层（同画布同坐标像素级对齐，叠加一致的呼吸/晃动/弹跳物理）
+    if (easeOverlay > 0.01 && this.activeOverlayMood) {
+      const curPoseImg = this.poseSprites.get(this.activeOverlayMood);
+      const prevPoseImg =
+        this.prevOverlayMood && this.overlaySwapBlend < 0.99
+          ? this.poseSprites.get(this.prevOverlayMood)
+          : undefined;
+
+      ctx.save();
+      ctx.translate(originX, originY);
+      ctx.scale(drawScale, drawScale);
+      ctx.translate(bodyAnchorX, bodyAnchorY);
+      ctx.rotate(bodyRot);
+      ctx.scale(bodySx, bodySy);
+      ctx.translate(-bodyAnchorX, -bodyAnchorY);
+
+      if (prevPoseImg) {
+        ctx.globalAlpha = easeOverlay * (1 - smoothstep(this.overlaySwapBlend));
+        ctx.drawImage(prevPoseImg, 0, 0, m.canvasWidth, m.canvasHeight);
+      }
+      if (curPoseImg) {
+        ctx.globalAlpha = easeOverlay * smoothstep(this.overlaySwapBlend);
+        ctx.drawImage(curPoseImg, 0, 0, m.canvasWidth, m.canvasHeight);
+      }
+      ctx.restore();
+    }
+  }
+
+  private renderRigParts(
+    ctx: CanvasRenderingContext2D,
+    m: RigManifest,
+    breath: number,
+    input: RigControlInput
+  ): void {
+    const t = this.t;
     // 预计算头部整体参数（绕颈部轴心微歪头 + 伪 3D 斜切 + 摸头微低头）
     const [neckX, neckY] = m.neckPivot;
     const headTiltDeg =
@@ -507,8 +654,6 @@ export class Live2DRigEngine {
       this.drawPartRaw(ctx, part);
       ctx.restore();
     }
-
-    ctx.restore();
   }
 
   private drawGroundAura(
